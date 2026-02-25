@@ -1,0 +1,57 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-zinc-950 text-zinc-100 antialiased;
+  }
+}
+
+/* Markdown Styles */
+.prose {
+  @apply text-zinc-300 leading-relaxed;
+}
+
+.prose h1, .prose h2, .prose h3, .prose h4 {
+  @apply text-zinc-100 font-semibold tracking-tight mt-6 mb-4;
+}
+
+.prose h1 { @apply text-2xl; }
+.prose h2 { @apply text-xl; }
+.prose h3 { @apply text-lg; }
+
+.prose p {
+  @apply mb-4;
+}
+
+.prose ul, .prose ol {
+  @apply mb-4 ml-6 list-outside;
+}
+
+.prose li {
+  @apply mb-2;
+}
+
+.prose ul { @apply list-disc; }
+.prose ol { @apply list-decimal; }
+
+.prose a {
+  @apply text-emerald-400 underline underline-offset-4 hover:text-emerald-300 transition-colors;
+}
+
+.prose blockquote {
+  @apply border-l-4 border-zinc-700 pl-4 italic text-zinc-400 my-6;
+}
+
+.prose hr {
+  @apply border-zinc-800 my-8;
+}
+
+.prose strong {
+  @apply text-zinc-100 font-bold;
+}

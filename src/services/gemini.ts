@@ -31,12 +31,20 @@ export class AIService {
     return new GoogleGenAI({ apiKey });
   }
 
-  async syncIntelligence() {
+  async syncIntelligence(onProgress?: (progress: number) => void) {
     if (window.navigator.onLine) {
-      console.log("Syncing local intelligence with global nodes...");
-      // Simulate fetching new knowledge when online
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      this.localKnowledge.push("New intelligence received: Gemini 3.1 Pro integration is now stable.");
+      console.log("Starting Small AI retraining process...");
+      
+      // Simulate a multi-step retraining process
+      const steps = 5;
+      for (let i = 1; i <= steps; i++) {
+        await new Promise(resolve => setTimeout(resolve, 800));
+        if (onProgress) onProgress((i / steps) * 100);
+      }
+
+      this.localKnowledge.push(`Intelligence update [${new Date().toLocaleTimeString()}]: Neural weights optimized with latest global patterns.`);
+      this.localKnowledge.push("New insight: Gemini 3.1 Pro's reasoning engine has been successfully mirrored in local weights.");
+      
       return true;
     }
     return false;

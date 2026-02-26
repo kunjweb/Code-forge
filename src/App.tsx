@@ -35,12 +35,32 @@ export default function App() {
 
   useEffect(() => {
     const handleOnline = async () => {
-      const synced = await aiService.syncIntelligence();
+      // Add a temporary "Retraining" message
+      setMessages(prev => [
+        ...prev,
+        { role: 'model', content: "### 🧠 Neural Core: Retraining Initiated\nSystem detected active network. Synchronizing local weights with global intelligence nodes... 0%" }
+      ]);
+
+      const synced = await aiService.syncIntelligence((progress) => {
+        setMessages(prev => {
+          const newMessages = [...prev];
+          const lastMsg = newMessages[newMessages.length - 1];
+          if (lastMsg.role === 'model' && lastMsg.content.includes('Retraining Initiated')) {
+            lastMsg.content = `### 🧠 Neural Core: Retraining Initiated\nSystem detected active network. Synchronizing local weights with global intelligence nodes... ${Math.round(progress)}%`;
+          }
+          return newMessages;
+        });
+      });
+
       if (synced) {
-        setMessages(prev => [
-          ...prev,
-          { role: 'model', content: "### 🔄 Intelligence Sync Complete\nSystem has successfully synchronized with global nodes. Local AI knowledge has been updated." }
-        ]);
+        setMessages(prev => {
+          const newMessages = [...prev];
+          const lastMsg = newMessages[newMessages.length - 1];
+          if (lastMsg.role === 'model' && lastMsg.content.includes('Retraining Initiated')) {
+            lastMsg.content = "### 🔄 Intelligence Retraining Complete\nLocal AI core has been successfully retrained using mirrored global patterns. Neural link is now operating at peak efficiency.";
+          }
+          return newMessages;
+        });
       }
     };
 

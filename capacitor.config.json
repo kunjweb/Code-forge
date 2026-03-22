@@ -1,0 +1,6 @@
+{
+  "appId": "com.codeforge.ai.pro",
+  "appName": "CodeForge AI Pro",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}

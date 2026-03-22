@@ -34,6 +34,16 @@ export default function App() {
   // ... (rest of the logic remains similar, but I'll update the render)
 
   useEffect(() => {
+    const handleOffline = () => {
+      if (provider === 'gemini') {
+        setProvider('local');
+        setMessages(prev => [
+          ...prev,
+          { role: 'model', content: "### 🔌 Connection Lost\nSystem is now operating in **Small AI (Local Intelligence)** mode. Your neural link will remain active offline." }
+        ]);
+      }
+    };
+
     const handleOnline = async () => {
       // Add a temporary "Retraining" message
       setMessages(prev => [
@@ -64,9 +74,29 @@ export default function App() {
       }
     };
 
+    // Check for low connection on mount and periodically
+    const checkConnection = () => {
+      const conn = (navigator as any).connection;
+      if (conn) {
+        const isSlow = conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g';
+        if (isSlow && provider === 'gemini') {
+          setProvider('local');
+          setMessages(prev => [
+            ...prev,
+            { role: 'model', content: "### 📶 Low Connection Detected\nSystem has automatically switched to **Small AI (Local Intelligence)** to ensure zero-latency responses. You can manually switch back to Online Mode in the settings once your connection improves." }
+          ]);
+        }
+      }
+    };
+
+    checkConnection();
+    window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
-  }, []);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [provider]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {

@@ -1,7 +1,7 @@
-import React, { useState, useRef } from 'react';
+import * as React from 'react';
 import Markdown from 'react-markdown';
 import { CodeBlock } from './CodeBlock';
-import { motion } from 'motion/react';
+import { motion } from 'framer-motion';
 import { User, Bot, Volume2, VolumeX, Loader2 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -19,9 +19,9 @@ interface ChatMessageProps {
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({ role, content, isLowDataMode }) => {
   const isUser = role === 'user';
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [isPlaying, setIsPlaying] = React.useState(false);
+  const [isGeneratingAudio, setIsGeneratingAudio] = React.useState(false);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
 
   const handlePlayVoice = async () => {
     if (isLowDataMode) return;
@@ -98,9 +98,9 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ role, content, isLowDa
         <div className="prose prose-invert max-w-none prose-p:leading-relaxed prose-pre:p-0 prose-code:text-emerald-400 prose-code:bg-zinc-800/50 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none">
           <Markdown
             components={{
-              code({ node, inline, className, children, ...props }: any) {
+              code({ node, className, children, ...props }: any) {
                 const match = /language-(\w+)/.exec(className || '');
-                return !inline && match ? (
+                return match ? (
                   <CodeBlock
                     language={match[1]}
                     value={String(children).replace(/\n$/, '')}

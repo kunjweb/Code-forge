@@ -1,5 +1,5 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import * as React from 'react';
+import { motion } from 'framer-motion';
 import { Sparkles, Clock, ChevronRight, Zap, Shield, Globe } from 'lucide-react';
 
 export interface FeedItem {

@@ -1,10 +1,10 @@
-import { useState, useRef, useEffect } from 'react';
+import * as React from 'react';
 import { aiService, Provider } from './services/gemini';
 import { ChatMessage } from './components/ChatMessage';
 import { Feed, FeedItem } from './components/Feed';
 import { FeedDetail } from './components/FeedDetail';
-import { Send, Terminal, Sparkles, Trash2, Code2, Cpu, Globe, Settings2, Mic, MicOff, LayoutDashboard, MessageSquare, Bell } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Send, Terminal, Sparkles, Trash2, Code2, Cpu, Globe, Settings2, Mic, MicOff, LayoutDashboard, MessageSquare, Bell, Download } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface Message {
   role: 'user' | 'model';
@@ -14,27 +14,26 @@ interface Message {
 type View = 'chat' | 'feed';
 
 export default function App() {
-  const [messages, setMessages] = useState<Message[]>([
+  const [messages, setMessages] = React.useState<Message[]>([
     {
       role: 'model',
       content: "### Welcome to CodeForge AI Pro\nI'm your advanced coding companion. I can help you architect systems, debug complex logic, or write clean, performant code.\n\n**Select your engine above** to get started.",
     },
   ]);
-  const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [provider, setProvider] = useState<Provider>('gemini');
-  const [view, setView] = useState<View>('chat');
-  const [selectedFeedItem, setSelectedFeedItem] = useState<FeedItem | null>(null);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isLowDataMode, setIsLowDataMode] = useState(false);
-  const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef<any>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [input, setInput] = React.useState('');
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [provider, setProvider] = React.useState<Provider>('gemini');
+  const [view, setView] = React.useState<View>('chat');
+  const [selectedFeedItem, setSelectedFeedItem] = React.useState<FeedItem | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
+  const [isLowDataMode, setIsLowDataMode] = React.useState(false);
+  const [isListening, setIsListening] = React.useState(false);
+  const [deferredPrompt, setDeferredPrompt] = React.useState<any>(null);
+  const recognitionRef = React.useRef<any>(null);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
 
-  // ... (rest of the logic remains similar, but I'll update the render)
-
-  useEffect(() => {
+  React.useEffect(() => {
     const handleOffline = () => {
       if (provider === 'gemini') {
         setProvider('local');
@@ -104,15 +103,32 @@ export default function App() {
     };
 
     checkConnection();
+    
+    const handleBeforeInstallPrompt = (e: any) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
     return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('online', handleOnline);
     };
-  }, [provider]);
+  }, [provider, isLowDataMode]);
 
-  useEffect(() => {
+  const handleInstallClick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setDeferredPrompt(null);
+    }
+  };
+
+  React.useEffect(() => {
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
@@ -156,7 +172,7 @@ export default function App() {
     }
   };
 
-  useEffect(() => {
+  React.useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
@@ -324,6 +340,16 @@ export default function App() {
               <LayoutDashboard size={18} />
               <span className="text-xs font-bold">System Feed</span>
             </button>
+            
+            {deferredPrompt && (
+              <button
+                onClick={handleInstallClick}
+                className="w-full flex items-center gap-3 p-4 rounded-xl transition-all bg-amber-500/10 border border-amber-500/20 text-amber-500 hover:bg-amber-500/20 shadow-lg mt-4"
+              >
+                <Download size={18} />
+                <span className="text-xs font-bold uppercase tracking-widest">Install App</span>
+              </button>
+            )}
           </div>
 
           <h2 className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-4">Session History</h2>

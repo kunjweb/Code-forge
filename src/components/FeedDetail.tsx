@@ -1,5 +1,5 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import * as React from 'react';
+import { motion } from 'framer-motion';
 import { X, Calendar, Share2, Bookmark, ArrowLeft } from 'lucide-react';
 import { FeedItem } from './Feed';
 

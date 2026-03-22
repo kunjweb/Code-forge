@@ -40,24 +40,50 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // For API calls or external resources, try network first
+  // Check for Save-Data header (if supported by browser)
+  const isSaveData = event.request.headers.get('save-data') === 'on';
+
+  // For API calls or external resources, try network first unless in Save-Data mode
   if (url.origin !== self.location.origin) {
-    event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match(event.request);
-      })
-    );
+    if (isSaveData) {
+      // In Save-Data mode, try cache first for external resources too
+      event.respondWith(
+        caches.match(event.request).then((response) => {
+          return response || fetch(event.request).catch(() => {
+            // Return a fallback or just fail
+            return new Response('Offline and no cache available', { status: 503 });
+          });
+        })
+      );
+    } else {
+      event.respondWith(
+        fetch(event.request).catch(() => {
+          return caches.match(event.request);
+        })
+      );
+    }
     return;
   }
 
-  // For local assets, try cache first
+  // For local assets, always try cache first (Cache-First Strategy)
   event.respondWith(
     caches.match(event.request).then((response) => {
-      return response || fetch(event.request).then((fetchResponse) => {
-        return caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, fetchResponse.clone());
+      // If found in cache, return it immediately
+      if (response) return response;
+
+      // Otherwise, fetch from network and cache it for next time
+      return fetch(event.request).then((fetchResponse) => {
+        // Don't cache if it's not a successful response
+        if (!fetchResponse || fetchResponse.status !== 200 || fetchResponse.type !== 'basic') {
           return fetchResponse;
+        }
+
+        const responseToCache = fetchResponse.clone();
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(event.request, responseToCache);
         });
+
+        return fetchResponse;
       });
     })
   );

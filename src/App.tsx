@@ -27,6 +27,7 @@ export default function App() {
   const [selectedFeedItem, setSelectedFeedItem] = useState<FeedItem | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isLowDataMode, setIsLowDataMode] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -45,6 +46,13 @@ export default function App() {
     };
 
     const handleOnline = async () => {
+      if (isLowDataMode) {
+        setMessages(prev => [
+          ...prev,
+          { role: 'model', content: "### 🔄 Network Restored\nSystem detected active network. **Neural Core Retraining** skipped to conserve data. You can manually retrain in settings if needed." }
+        ]);
+        return;
+      }
       // Add a temporary "Retraining" message
       setMessages(prev => [
         ...prev,
@@ -79,11 +87,17 @@ export default function App() {
       const conn = (navigator as any).connection;
       if (conn) {
         const isSlow = conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g';
-        if (isSlow && provider === 'gemini') {
+        const isSaveData = conn.saveData === true;
+        
+        if (isSaveData || isSlow) {
+          setIsLowDataMode(true);
+        }
+
+        if ((isSlow || isSaveData) && provider === 'gemini') {
           setProvider('local');
           setMessages(prev => [
             ...prev,
-            { role: 'model', content: "### 📶 Low Connection Detected\nSystem has automatically switched to **Small AI (Local Intelligence)** to ensure zero-latency responses. You can manually switch back to Online Mode in the settings once your connection improves." }
+            { role: 'model', content: `### 📶 ${isSaveData ? 'Data Saver' : 'Low Connection'} Active\nSystem has automatically switched to **Small AI (Local Intelligence)** to minimize data usage and ensure zero-latency responses. You can manually switch back to Online Mode in the settings.` }
           ]);
         }
       }
@@ -355,6 +369,12 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 md:gap-6">
+            {isLowDataMode && (
+              <div className="hidden sm:flex items-center gap-1.5 px-2 py-1 bg-amber-500/10 border border-amber-500/20 rounded-md">
+                <div className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider">Low Data</span>
+              </div>
+            )}
             {/* Manual Mode Selector in Header */}
             <div className="relative group">
               <button 
@@ -400,6 +420,24 @@ export default function App() {
                         <div className="text-[10px] opacity-60">Local Node (Ollama)</div>
                       </div>
                     </button>
+
+                    <div className="h-px bg-zinc-800 my-1 mx-2" />
+
+                    <button
+                      onClick={() => { setIsLowDataMode(!isLowDataMode); setIsMenuOpen(false); }}
+                      className={`w-full flex items-center gap-4 p-4 rounded-xl transition-all ${
+                        isLowDataMode ? 'bg-amber-600/10 text-amber-400' : 'hover:bg-zinc-900 text-zinc-500'
+                      }`}
+                    >
+                      <div className="relative">
+                        <Globe size={18} className={isLowDataMode ? 'opacity-20' : ''} />
+                        {isLowDataMode && <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold">!</div>}
+                      </div>
+                      <div className="text-left">
+                        <div className="text-xs font-bold">Low Data Mode</div>
+                        <div className="text-[10px] opacity-60">{isLowDataMode ? 'Active (Saving Data)' : 'Inactive'}</div>
+                      </div>
+                    </button>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -425,7 +463,7 @@ export default function App() {
               <>
                 <AnimatePresence mode="popLayout">
                   {messages.map((msg, i) => (
-                    <ChatMessage key={i} role={msg.role} content={msg.content} />
+                    <ChatMessage key={i} role={msg.role} content={msg.content} isLowDataMode={isLowDataMode} />
                   ))}
                 </AnimatePresence>
                 {isLoading && messages[messages.length - 1].content === '' && (

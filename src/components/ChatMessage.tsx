@@ -14,15 +14,17 @@ function cn(...inputs: ClassValue[]) {
 interface ChatMessageProps {
   role: 'user' | 'model';
   content: string;
+  isLowDataMode?: boolean;
 }
 
-export const ChatMessage: React.FC<ChatMessageProps> = ({ role, content }) => {
+export const ChatMessage: React.FC<ChatMessageProps> = ({ role, content, isLowDataMode }) => {
   const isUser = role === 'user';
   const [isPlaying, setIsPlaying] = useState(false);
   const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const handlePlayVoice = async () => {
+    if (isLowDataMode) return;
     if (isPlaying) {
       audioRef.current?.pause();
       setIsPlaying(false);
@@ -76,9 +78,12 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ role, content }) => {
           {!isUser && content && (
             <button
               onClick={handlePlayVoice}
-              disabled={isGeneratingAudio}
-              className="p-2 rounded-lg hover:bg-zinc-800 text-zinc-500 hover:text-emerald-400 transition-all disabled:opacity-50"
-              title="Listen to response"
+              disabled={isGeneratingAudio || isLowDataMode}
+              className={cn(
+                "p-2 rounded-lg transition-all disabled:opacity-50",
+                isLowDataMode ? "text-zinc-700 cursor-not-allowed" : "hover:bg-zinc-800 text-zinc-500 hover:text-emerald-400"
+              )}
+              title={isLowDataMode ? "Voice disabled in Low Data Mode" : "Listen to response"}
             >
               {isGeneratingAudio ? (
                 <Loader2 size={16} className="animate-spin" />

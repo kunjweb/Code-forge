@@ -104,6 +104,18 @@ export default function App() {
 
     checkConnection();
     
+    // Check for API key configuration
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey === "MY_GEMINI_API_KEY" || apiKey === "") {
+      setMessages(prev => [
+        ...prev,
+        { 
+          role: 'model', 
+          content: "### ⚠️ Configuration Required\n\nIt looks like your **Gemini API Key** is not configured or is using a placeholder. To fix this:\n\n1. Open the **Secrets** panel in the AI Studio sidebar.\n2. Add a new secret named `GEMINI_API_KEY` with your real API key from [ai.google.dev](https://aistudio.google.com/app/apikey).\n3. Restart the application to apply the changes." 
+        }
+      ]);
+    }
+
     const handleBeforeInstallPrompt = (e: any) => {
       e.preventDefault();
       setDeferredPrompt(e);

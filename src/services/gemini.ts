@@ -25,8 +25,17 @@ export class AIService {
 
   private getAI() {
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new Error("GEMINI_API_KEY is not defined. Please check your environment variables.");
+    
+    // Masked logging for debugging (only first 4 and last 4 chars)
+    if (apiKey) {
+      const masked = apiKey.length > 8 
+        ? `${apiKey.substring(0, 4)}...${apiKey.substring(apiKey.length - 4)}`
+        : "***";
+      console.log(`Initializing Gemini with key: ${masked}`);
+    }
+
+    if (!apiKey || apiKey === "MY_GEMINI_API_KEY" || apiKey === "") {
+      throw new Error("GEMINI_API_KEY is not configured or is using the placeholder value. Please set your real Gemini API key in the AI Studio Secrets panel and restart the app.");
     }
     return new GoogleGenAI({ apiKey });
   }

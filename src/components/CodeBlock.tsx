@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useState, FC } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Check, Copy } from 'lucide-react';
@@ -8,8 +9,8 @@ interface CodeBlockProps {
   value: string;
 }
 
-export const CodeBlock: React.FC<CodeBlockProps> = ({ language, value }) => {
-  const [copied, setCopied] = React.useState(false);
+export const CodeBlock: FC<CodeBlockProps> = ({ language, value }) => {
+  const [copied, setCopied] = useState(false);
 
   const onCopy = () => {
     navigator.clipboard.writeText(value);

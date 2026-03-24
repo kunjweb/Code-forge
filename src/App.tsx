@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { aiService, Provider } from './services/gemini';
 import { ChatMessage } from './components/ChatMessage';
 import { Feed, FeedItem } from './components/Feed';
@@ -14,26 +15,46 @@ interface Message {
 type View = 'chat' | 'feed';
 
 export default function App() {
-  const [messages, setMessages] = React.useState<Message[]>([
+  const [messages, setMessages] = useState<Message[]>([
     {
       role: 'model',
       content: "### Welcome to CodeForge AI Pro\nI'm your advanced coding companion. I can help you architect systems, debug complex logic, or write clean, performant code.\n\n**Select your engine above** to get started.",
     },
   ]);
-  const [input, setInput] = React.useState('');
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [provider, setProvider] = React.useState<Provider>('gemini');
-  const [view, setView] = React.useState<View>('chat');
-  const [selectedFeedItem, setSelectedFeedItem] = React.useState<FeedItem | null>(null);
-  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
-  const [isLowDataMode, setIsLowDataMode] = React.useState(false);
-  const [isListening, setIsListening] = React.useState(false);
-  const [deferredPrompt, setDeferredPrompt] = React.useState<any>(null);
-  const recognitionRef = React.useRef<any>(null);
-  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [provider, setProvider] = useState<Provider>('gemini');
+  const [ollamaModels, setOllamaModels] = useState<any[]>([]);
+  const [selectedOllamaModel, setSelectedOllamaModel] = useState<string>('llama3');
+  const [isOllamaConnected, setIsOllamaConnected] = useState<boolean | null>(null);
+  const [view, setView] = useState<View>('chat');
+  const [selectedFeedItem, setSelectedFeedItem] = useState<FeedItem | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isLowDataMode, setIsLowDataMode] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const recognitionRef = useRef<any>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
+    const fetchOllamaInfo = async () => {
+      if (provider === 'ollama') {
+        const connected = await aiService.checkOllamaStatus();
+        setIsOllamaConnected(connected);
+        if (connected) {
+          const models = await aiService.listOllamaModels();
+          setOllamaModels(models);
+          if (models.length > 0 && !models.find(m => m.name === selectedOllamaModel)) {
+            setSelectedOllamaModel(models[0].name);
+          }
+        }
+      }
+    };
+    fetchOllamaInfo();
+  }, [provider]);
+
+  useEffect(() => {
     const handleOffline = () => {
       if (provider === 'gemini') {
         setProvider('local');
@@ -104,18 +125,6 @@ export default function App() {
 
     checkConnection();
     
-    // Check for API key configuration
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey === "MY_GEMINI_API_KEY" || apiKey === "") {
-      setMessages(prev => [
-        ...prev,
-        { 
-          role: 'model', 
-          content: "### ⚠️ Configuration Required\n\nIt looks like your **Gemini API Key** is not configured or is using a placeholder. To fix this:\n\n1. Open the **Secrets** panel in the AI Studio sidebar.\n2. Add a new secret named `GEMINI_API_KEY` with your real API key from [ai.google.dev](https://aistudio.google.com/app/apikey).\n3. Restart the application to apply the changes." 
-        }
-      ]);
-    }
-
     const handleBeforeInstallPrompt = (e: any) => {
       e.preventDefault();
       setDeferredPrompt(e);
@@ -140,7 +149,7 @@ export default function App() {
     }
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
@@ -184,11 +193,11 @@ export default function App() {
     }
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
-  const handleSubmit = async (e?: React.FormEvent) => {
+  const handleSubmit = async (e?: any) => {
     e?.preventDefault();
     if (!input.trim() || isLoading) return;
 
@@ -207,7 +216,7 @@ export default function App() {
       let fullResponse = '';
       setMessages((prev) => [...prev, { role: 'model', content: '' }]);
 
-      const stream = aiService.chatStream(provider, chatHistory);
+      const stream = aiService.chatStream(provider, chatHistory, selectedOllamaModel);
       for await (const chunk of stream) {
         const text = chunk.text || '';
         fullResponse += text;
@@ -221,23 +230,24 @@ export default function App() {
       console.error('Chat error:', error);
       let errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       
-      if (errorMessage.includes('Failed to fetch') || errorMessage.includes('status code: 0')) {
+      if (errorMessage === 'OLLAMA_CONNECTION_FAILED') {
+        errorMessage = "### 🔌 Ollama Connection Failed\n\nTo use the **Offline Engine**, you need to have Ollama running on your machine. Follow these steps:\n\n1. **Install Ollama:** Download it from [ollama.com](https://ollama.com).\n2. **Enable CORS:** This is critical for web apps. Close Ollama and restart it from your terminal with:\n   ```bash\n   OLLAMA_ORIGINS=\"*\" ollama serve\n   ```\n3. **Download Model:** Ensure you have the `llama3` model:\n   ```bash\n   ollama run llama3\n   ```\n4. **Try Again:** Once Ollama is running with CORS enabled, your neural link will connect automatically.";
+      } else if (errorMessage.includes('Failed to fetch') || errorMessage.includes('status code: 0')) {
         if (provider === 'ollama') {
-          errorMessage = 'Could not connect to Ollama. Please ensure:\n1. Ollama is running locally.\n2. CORS is enabled by setting the environment variable `OLLAMA_ORIGINS="*"` before starting Ollama.\n3. You have the `llama3` model installed (`ollama run llama3`).';
+          errorMessage = 'Could not connect to Ollama. Please ensure:\n1. Ollama is running locally.\n2. CORS is enabled by setting the environment variable `OLLAMA_ORIGINS="*"`.';
         } else {
-          errorMessage = 'Failed to reach Gemini servers. This usually happens due to a network disconnection, an ad-blocker, or a firewall. Please check your internet connection and try again.';
+          errorMessage = 'Failed to reach Gemini servers. Please check your internet connection.';
         }
       }
 
       setMessages((prev) => {
         const newMessages = [...prev];
-        // Remove the empty message we added if it's still empty
         if (newMessages[newMessages.length - 1].content === '') {
           newMessages.pop();
         }
         return [
           ...newMessages,
-          { role: 'model', content: `### ⚠️ Connection Error\n\n${errorMessage}` },
+          { role: 'model', content: errorMessage },
         ];
       });
     } finally {
@@ -310,6 +320,34 @@ export default function App() {
                   {provider === 'ollama' && <div className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_10px_#3b82f6]" />}
                 </button>
 
+                {provider === 'ollama' && (
+                  <motion.div 
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="pl-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between px-2">
+                      <span className="text-[9px] font-bold text-zinc-600 uppercase tracking-widest">Local Models</span>
+                      <div className={`w-1.5 h-1.5 rounded-full ${isOllamaConnected ? 'bg-emerald-500' : 'bg-red-500'} animate-pulse`} />
+                    </div>
+                    {ollamaModels.length > 0 ? (
+                      <select 
+                        value={selectedOllamaModel}
+                        onChange={(e) => setSelectedOllamaModel(e.target.value)}
+                        className="w-full bg-zinc-900/80 border border-zinc-800 rounded-lg p-2 text-[10px] font-bold text-zinc-400 focus:border-blue-500/50 outline-none transition-all"
+                      >
+                        {ollamaModels.map(model => (
+                          <option key={model.name} value={model.name}>{model.name}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className="p-3 bg-zinc-900/30 border border-dashed border-zinc-800 rounded-lg text-[9px] text-zinc-600 text-center">
+                        {isOllamaConnected === false ? 'Ollama unreachable' : 'No models found'}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+
                 <button
                   onClick={() => { setProvider('local'); setIsMenuOpen(false); }}
                   className={`w-full flex items-center justify-between p-4 rounded-xl border transition-all group ${
@@ -321,8 +359,8 @@ export default function App() {
                   <div className="flex items-center gap-3">
                     <Sparkles size={18} className={provider === 'local' ? 'text-purple-400' : 'text-zinc-600'} />
                     <div className="text-left">
-                      <div className="text-xs font-bold">Small AI</div>
-                      <div className="text-[10px] opacity-60">Built-in Intelligence</div>
+                      <div className="text-xs font-bold">In-Browser AI</div>
+                      <div className="text-[10px] opacity-60">Real Local Intelligence</div>
                     </div>
                   </div>
                   {provider === 'local' && <div className="w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_10px_#a855f7]" />}
@@ -456,6 +494,19 @@ export default function App() {
                       <div className="text-left">
                         <div className="text-xs font-bold">Offline Engine</div>
                         <div className="text-[10px] opacity-60">Local Node (Ollama)</div>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={() => { setProvider('local'); setIsMenuOpen(false); }}
+                      className={`w-full flex items-center gap-4 p-4 rounded-xl transition-all ${
+                        provider === 'local' ? 'bg-purple-600/10 text-purple-400' : 'hover:bg-zinc-900 text-zinc-500'
+                      }`}
+                    >
+                      <Sparkles size={18} />
+                      <div className="text-left">
+                        <div className="text-xs font-bold">In-Browser AI</div>
+                        <div className="text-[10px] opacity-60">Real Local Intelligence</div>
                       </div>
                     </button>
 

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { FC, ReactNode, ReactElement, cloneElement } from 'react';
 import { motion } from 'framer-motion';
 import { Sparkles, Clock, ChevronRight, Zap, Shield, Globe } from 'lucide-react';
 
@@ -9,7 +10,7 @@ export interface FeedItem {
   type: 'update' | 'tip' | 'news';
   timestamp: string;
   content: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   color: string;
 }
 
@@ -60,7 +61,7 @@ interface FeedProps {
   onSelectItem: (item: FeedItem) => void;
 }
 
-export const Feed: React.FC<FeedProps> = ({ onSelectItem }) => {
+export const Feed: FC<FeedProps> = ({ onSelectItem }) => {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between mb-8">
@@ -80,7 +81,7 @@ export const Feed: React.FC<FeedProps> = ({ onSelectItem }) => {
             className="w-full text-left p-6 bg-zinc-900/40 border border-zinc-800/50 rounded-2xl hover:border-emerald-500/30 transition-all group relative overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
-              {React.cloneElement(item.icon as React.ReactElement<any>, { size: 48 })}
+              {cloneElement(item.icon as ReactElement<any>, { size: 48 })}
             </div>
             
             <div className="flex items-start gap-4">

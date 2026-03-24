@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { FC } from 'react';
 import { motion } from 'framer-motion';
 import { X, Calendar, Share2, Bookmark, ArrowLeft } from 'lucide-react';
 import { FeedItem } from './Feed';
@@ -8,7 +9,7 @@ interface FeedDetailProps {
   onClose: () => void;
 }
 
-export const FeedDetail: React.FC<FeedDetailProps> = ({ item, onClose }) => {
+export const FeedDetail: FC<FeedDetailProps> = ({ item, onClose }) => {
   return (
     <motion.div
       initial={{ opacity: 0, x: 20 }}

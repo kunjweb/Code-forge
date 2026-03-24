@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useState, useRef, FC } from 'react';
 import Markdown from 'react-markdown';
 import { CodeBlock } from './CodeBlock';
 import { motion } from 'framer-motion';
@@ -17,11 +18,11 @@ interface ChatMessageProps {
   isLowDataMode?: boolean;
 }
 
-export const ChatMessage: React.FC<ChatMessageProps> = ({ role, content, isLowDataMode }) => {
+export const ChatMessage: FC<ChatMessageProps> = ({ role, content, isLowDataMode }) => {
   const isUser = role === 'user';
-  const [isPlaying, setIsPlaying] = React.useState(false);
-  const [isGeneratingAudio, setIsGeneratingAudio] = React.useState(false);
-  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const handlePlayVoice = async () => {
     if (isLowDataMode) return;

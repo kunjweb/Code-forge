@@ -1,4 +1,6 @@
 import { GoogleGenAI, GenerateContentResponse, Modality } from "@google/genai";
+import { Ollama } from 'ollama/browser';
+import * as webllm from "@mlc-ai/web-llm";
 
 export type Provider = 'gemini' | 'ollama' | 'local';
 
@@ -16,7 +18,10 @@ Guidelines:
 8. Encourage best practices like accessibility (A11y), responsive design, and security.`;
 
 export class AIService {
-  private ollamaUrl = "http://localhost:11434/api/chat";
+  private ollama = new Ollama({ host: 'http://localhost:11434' });
+  private webLlmEngine: webllm.MLCEngineInterface | null = null;
+  private selectedLocalModel = "Phi-3-mini-4k-instruct-q4f16_1-MLC";
+  
   private localKnowledge: string[] = [
     "I am running in Local Intelligence mode. My capabilities are limited but I am fully functional offline.",
     "CodeForge v2.4 uses advanced neural patterns for code optimization.",
@@ -24,20 +29,23 @@ export class AIService {
   ];
 
   private getAI() {
-    const apiKey = process.env.GEMINI_API_KEY;
+    // The Gemini API key is automatically managed by the AI Studio platform.
+    // It is injected into the environment as GEMINI_API_KEY or API_KEY.
+    const apiKey = process.env.GEMINI_API_KEY || 
+                   (process.env as any).API_KEY || 
+                   (import.meta as any).env.VITE_GEMINI_API_KEY ||
+                   ""; // Fallback to empty string to avoid crash, SDK will handle invalid key
     
-    // Masked logging for debugging (only first 4 and last 4 chars)
-    if (apiKey) {
-      const masked = apiKey.length > 8 
-        ? `${apiKey.substring(0, 4)}...${apiKey.substring(apiKey.length - 4)}`
-        : "***";
-      console.log(`Initializing Gemini with key: ${masked}`);
-    }
-
-    if (!apiKey || apiKey === "MY_GEMINI_API_KEY" || apiKey === "") {
-      throw new Error("GEMINI_API_KEY is not configured or is using the placeholder value. Please set your real Gemini API key in the AI Studio Secrets panel and restart the app.");
-    }
     return new GoogleGenAI({ apiKey });
+  }
+
+  async initLocalEngine(onProgress?: (report: webllm.InitProgressReport) => void) {
+    if (this.webLlmEngine) return;
+    
+    this.webLlmEngine = await webllm.CreateMLCEngine(
+      this.selectedLocalModel,
+      { initProgressCallback: onProgress }
+    );
   }
 
   async syncIntelligence(onProgress?: (progress: number) => void) {
@@ -59,19 +67,51 @@ export class AIService {
     return false;
   }
 
-  async *chatStream(provider: Provider, messages: { role: "user" | "model"; parts: { text: string }[] }[]) {
+  async listOllamaModels() {
+    try {
+      const response = await this.ollama.list();
+      return response.models;
+    } catch (error) {
+      console.error("Failed to list Ollama models:", error);
+      return [];
+    }
+  }
+
+  async checkOllamaStatus() {
+    try {
+      // A simple way to check if it's alive is to list models or just ping the host
+      await this.ollama.list();
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async *chatStream(provider: Provider, messages: { role: "user" | "model"; parts: { text: string }[] }[], ollamaModel: string = 'llama3') {
     console.log(`Starting chat stream with provider: ${provider}`);
     
     if (provider === 'local') {
-      yield { text: "### 🧠 Local Intelligence Active\n\n" };
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const lastUserMsg = messages[messages.length - 1].parts[0].text.toLowerCase();
-      
-      if (lastUserMsg.includes('hello') || lastUserMsg.includes('hi')) {
-        yield { text: "Hello! I am your local AI core. I am currently running offline. How can I assist you with your code today?" };
-      } else {
-        yield { text: "I've processed your request using my local neural weights. Since I am in 'Small AI' mode, I can provide basic guidance. For complex logic, please switch to Online Mode when you have internet access.\n\n" };
-        yield { text: `*Insight:* ${this.localKnowledge[Math.floor(Math.random() * this.localKnowledge.length)]}` };
+      if (!this.webLlmEngine) {
+        yield { text: "### 🧠 Initializing Local AI Core...\n\nPlease wait while I load the neural weights into your browser's memory. This may take a moment on the first run." };
+        await this.initLocalEngine();
+      }
+
+      const webLlmMessages: webllm.ChatCompletionMessageParam[] = [
+        { role: "system", content: SYSTEM_INSTRUCTION },
+        ...messages.map(m => ({
+          role: (m.role === 'model' ? 'assistant' : 'user') as "assistant" | "user",
+          content: m.parts[0].text
+        }))
+      ];
+
+      const chunks = await this.webLlmEngine!.chat.completions.create({
+        messages: webLlmMessages,
+        stream: true,
+      });
+
+      for await (const chunk of chunks) {
+        const content = chunk.choices[0]?.delta?.content || "";
+        yield { text: content };
       }
       return;
     }
@@ -104,46 +144,25 @@ export class AIService {
         throw error;
       }
     } else {
-      // Ollama implementation
-      const ollamaMessages = messages.map(m => ({
-        role: m.role === 'model' ? 'assistant' : 'user',
-        content: m.parts[0].text
-      }));
+      // Ollama implementation using the official library
+      try {
+        const ollamaMessages = messages.map(m => ({
+          role: m.role === 'model' ? 'assistant' : 'user',
+          content: m.parts[0].text
+        }));
 
-      const response = await fetch(this.ollamaUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'llama3', // Default to llama3, user can change if needed
+        const response = await this.ollama.chat({
+          model: ollamaModel,
           messages: [{ role: 'system', content: SYSTEM_INSTRUCTION }, ...ollamaMessages],
           stream: true,
-        }),
-      });
+        });
 
-      if (!response.ok) throw new Error('Ollama connection failed. Is it running?');
-
-      const reader = response.body?.getReader();
-      if (!reader) return;
-
-      const decoder = new TextDecoder();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split('\n');
-        
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          try {
-            const json = JSON.parse(line);
-            if (json.message?.content) {
-              yield { text: json.message.content };
-            }
-          } catch (e) {
-            console.error('Error parsing Ollama chunk', e);
-          }
+        for await (const part of response) {
+          yield { text: part.message.content };
         }
+      } catch (error) {
+        console.error("Ollama Error:", error);
+        throw new Error("OLLAMA_CONNECTION_FAILED");
       }
     }
   }
